@@ -26,7 +26,7 @@ class HomeFragment : Fragment() {
         val rv = view.findViewById<RecyclerView>(R.id.rvReports)
         rv.layoutManager = LinearLayoutManager(requireContext())
 
-        adapter = ReportAdapter(mutableListOf())
+        adapter = ReportAdapter(mutableListOf()) // Biarkan seperti ini
         rv.adapter = adapter
 
         FirebaseFirestore.getInstance().collection("reports")
@@ -34,7 +34,14 @@ class HomeFragment : Fragment() {
             .addSnapshotListener { snapshot, error ->
                 if (error != null) return@addSnapshotListener
                 if (snapshot != null) {
-                    val reportList = snapshot.toObjects(Report::class.java)
+                    val reportList = mutableListOf<Report>()
+                    for (doc in snapshot.documents) {
+                        val report = doc.toObject(Report::class.java)
+                        if (report != null) {
+                            report.id = doc.id // <--- INI SANGAT PENTING
+                            reportList.add(report)
+                        }
+                    }
                     adapter.setData(reportList)
                 }
             }

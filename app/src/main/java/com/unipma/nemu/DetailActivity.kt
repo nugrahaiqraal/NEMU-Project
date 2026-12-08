@@ -1,5 +1,6 @@
 package com.unipma.nemu
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.ImageButton
@@ -7,7 +8,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.bumptech.glide.Glide
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 class DetailActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,6 +25,7 @@ class DetailActivity : AppCompatActivity() {
         val description = intent.getStringExtra("description") ?: ""
         val imageUrl = intent.getStringExtra("imageUrl") ?: ""
         val type = intent.getStringExtra("type") ?: ""
+        val targetUserId = intent.getStringExtra("userId") ?: "" // Ambil userId pemilik laporan
 
         // 2. Hubungkan ke komponen XML
         val tvName = findViewById<TextView>(R.id.tvDetailName)
@@ -32,7 +35,7 @@ class DetailActivity : AppCompatActivity() {
         val ivImage = findViewById<ImageView>(R.id.ivDetailImage)
         val btnContact = findViewById<Button>(R.id.btnContact)
 
-        // 3. Tampilkan Data Asli (Jika kosong, biarkan kosong)
+        // 3. Tampilkan Data Asli
         tvName.text = name
         tvLoc.text = location
         tvDesc.text = if (description.isNotEmpty()) description else "Tidak ada deskripsi."
@@ -50,8 +53,7 @@ class DetailActivity : AppCompatActivity() {
             btnContact.text = "Hubungi Penemu"
         }
 
-        // 5. Tampilkan gambar (jika ada)
-        // Tampilkan gambar dari Base64
+        // 5. Tampilkan gambar dari Base64
         if (imageUrl.isNotEmpty()) {
             try {
                 val imageBytes = android.util.Base64.decode(imageUrl, android.util.Base64.DEFAULT)
@@ -64,9 +66,34 @@ class DetailActivity : AppCompatActivity() {
             ivImage.setImageResource(0)
         }
 
-        // Aksi tombol (fitur chat menyusul)
+        // 6. Aksi Tombol Hubungi (Membuka Chat)
         btnContact.setOnClickListener {
-            Toast.makeText(this, "Fitur chat akan segera hadir!", Toast.LENGTH_SHORT).show()
+            val currentUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+
+            // Cegah chat ke diri sendiri
+            if (currentUid == targetUserId || targetUserId.isEmpty()) {
+                Toast.makeText(this, "Ini laporan Anda sendiri", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            // Buat ID Room Chat yang unik (diurutkan agar tidak dobel)
+            val roomId = if (currentUid < targetUserId) "$currentUid-$targetUserId" else "$targetUserId-$currentUid"
+
+            // Simpan data chat ke Firestore (jika belum ada)
+            val chatData = hashMapOf(
+                "senderId" to currentUid,
+                "receiverId" to targetUserId,
+                "itemName" to name,
+                "lastMessage" to "Mulai obrolan...",
+                "time" to System.currentTimeMillis()
+            )
+            FirebaseFirestore.getInstance().collection("chats").document(roomId).set(chatData)
+
+            // Buka ChatActivity
+            val chatIntent = Intent(this, ChatActivity::class.java)
+            chatIntent.putExtra("chatId", roomId)
+            chatIntent.putExtra("receiverName", "Pengguna") // Bisa diganti dengan nama pemilik jika ada datanya
+            startActivity(chatIntent)
         }
     }
 }

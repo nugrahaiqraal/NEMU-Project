@@ -22,7 +22,7 @@
             app:tabIndicatorColor="@color/primary"
             app:tabIndicatorFullWidth="false"
             app:tabMode="fixed"
-            app:tabSelectedTextColor="@color/white"
+            app:tabSelectedTextColor="@color/primary"
             app:tabTextColor="@color/gray_text">
 
             <com.google.android.material.tabs.TabItem
