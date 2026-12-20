@@ -25,7 +25,7 @@ class DetailActivity : AppCompatActivity() {
         val description = intent.getStringExtra("description") ?: ""
         val imageUrl = intent.getStringExtra("imageUrl") ?: ""
         val type = intent.getStringExtra("type") ?: ""
-        val targetUserId = intent.getStringExtra("userId") ?: "" // Ambil userId pemilik laporan
+        val targetUserId = intent.getStringExtra("userId") ?: "" // userId pemilik laporan
 
         // 2. Hubungkan ke komponen XML
         val tvName = findViewById<TextView>(R.id.tvDetailName)
@@ -71,29 +71,46 @@ class DetailActivity : AppCompatActivity() {
             val currentUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
 
             // Cegah chat ke diri sendiri
-            if (currentUid == targetUserId || targetUserId.isEmpty()) {
+            if (currentUid.isEmpty() || currentUid == targetUserId || targetUserId.isEmpty()) {
                 Toast.makeText(this, "Ini laporan Anda sendiri", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
-            // Buat ID Room Chat yang unik (diurutkan agar tidak dobel)
+            // ID room unik (diurutkan agar tidak dobel)
             val roomId = if (currentUid < targetUserId) "$currentUid-$targetUserId" else "$targetUserId-$currentUid"
+            val chatRef = FirebaseFirestore.getInstance().collection("chats").document(roomId)
 
-            // Simpan data chat ke Firestore (jika belum ada)
-            val chatData = hashMapOf(
-                "senderId" to currentUid,
-                "receiverId" to targetUserId,
-                "itemName" to name,
-                "lastMessage" to "Mulai obrolan...",
-                "time" to System.currentTimeMillis()
-            )
-            FirebaseFirestore.getInstance().collection("chats").document(roomId).set(chatData)
+            fun openChat() {
+                val chatIntent = Intent(this, ChatActivity::class.java)
+                chatIntent.putExtra("chatId", roomId)
+                chatIntent.putExtra("receiverName", "Pengguna")
+                startActivity(chatIntent)
+            }
 
-            // Buka ChatActivity
-            val chatIntent = Intent(this, ChatActivity::class.java)
-            chatIntent.putExtra("chatId", roomId)
-            chatIntent.putExtra("receiverName", "Pengguna") // Bisa diganti dengan nama pemilik jika ada datanya
-            startActivity(chatIntent)
+            chatRef.get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        openChat()
+                    } else {
+                        val chatData = hashMapOf(
+                            "senderId" to currentUid,
+                            "receiverId" to targetUserId,
+                            "itemName" to name,
+                            "lastMessage" to "Ingin menghubungi Anda terkait barang ini",
+                            "lastSenderId" to currentUid,
+                            "unread" to true,
+                            "time" to System.currentTimeMillis()
+                        )
+                        chatRef.set(chatData)
+                            .addOnSuccessListener { openChat() }
+                            .addOnFailureListener {
+                                Toast.makeText(this, "Gagal membuka obrolan: ${it.message}", Toast.LENGTH_LONG).show()
+                            }
+                    }
+                }
+                .addOnFailureListener {
+                    Toast.makeText(this, "Gagal membuka obrolan: ${it.message}", Toast.LENGTH_LONG).show()
+                }
         }
     }
 }

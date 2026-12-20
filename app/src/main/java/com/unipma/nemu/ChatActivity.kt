@@ -24,9 +24,14 @@ class ChatActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_chat)
 
-        // Ambil data dari Intent
         chatId = intent.getStringExtra("chatId") ?: ""
         receiverName = intent.getStringExtra("receiverName") ?: "Pengguna"
+
+        if (chatId.isEmpty()) {
+            Toast.makeText(this, "Ruang obrolan tidak valid", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
 
         findViewById<TextView>(R.id.tvChatName).text = receiverName
         findViewById<ImageButton>(R.id.btnBackChat).setOnClickListener { finish() }
@@ -39,33 +44,61 @@ class ChatActivity : AppCompatActivity() {
         val etMessage = findViewById<EditText>(R.id.etMessage)
         val btnSend = findViewById<Button>(R.id.btnSend)
 
-        // Ambil pesan secara Real-time
-        FirebaseFirestore.getInstance().collection("chats")
+        val db = FirebaseFirestore.getInstance()
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+        var lastMarkedCount = -1
+
+        // Ambil pesan secara real-time
+        db.collection("chats")
             .document(chatId)
             .collection("messages")
             .orderBy("timestamp", Query.Direction.ASCENDING)
-            .addSnapshotListener { snapshot, _ ->
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Toast.makeText(this, "Gagal memuat: ${error.message}", Toast.LENGTH_LONG).show()
+                    return@addSnapshotListener
+                }
                 if (snapshot != null) {
-                    chatAdapter.setData(snapshot.toObjects(Message::class.java))
-                    rvMessages.scrollToPosition(chatAdapter.itemCount - 1)
+                    val messages = snapshot.toObjects(Message::class.java)
+                    chatAdapter.setData(messages)
+                    if (messages.isNotEmpty()) {
+                        rvMessages.scrollToPosition(messages.size - 1)
+                    }
+                    // Tandai sudah dibaca jika pesan terakhir dari lawan bicara
+                    val last = messages.lastOrNull()
+                    if (last != null && last.senderId != myUid && messages.size != lastMarkedCount) {
+                        lastMarkedCount = messages.size
+                        db.collection("chats").document(chatId).update("unread", false)
+                    }
                 }
             }
 
-        // Kirim Pesan
+        // Kirim pesan
         btnSend.setOnClickListener {
             val text = etMessage.text.toString().trim()
             if (text.isNotEmpty()) {
                 val msg = hashMapOf(
-                    "senderId" to FirebaseAuth.getInstance().currentUser?.uid,
+                    "senderId" to myUid,
                     "text" to text,
                     "timestamp" to FieldValue.serverTimestamp()
                 )
-                FirebaseFirestore.getInstance().collection("chats")
+                db.collection("chats")
                     .document(chatId)
                     .collection("messages")
                     .add(msg)
                     .addOnSuccessListener {
                         etMessage.setText("")
+                        db.collection("chats").document(chatId).update(
+                            mapOf(
+                                "lastMessage" to text,
+                                "lastSenderId" to myUid,
+                                "unread" to true,
+                                "time" to System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    .addOnFailureListener {
+                        Toast.makeText(this, "Gagal kirim: ${it.message}", Toast.LENGTH_LONG).show()
                     }
             }
         }

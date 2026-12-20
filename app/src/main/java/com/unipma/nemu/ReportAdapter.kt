@@ -2,6 +2,7 @@ package com.unipma.nemu
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.view.LayoutInflater
@@ -44,31 +45,15 @@ class ReportAdapter(
 
         // 2. Atur Warna & Teks Badge Berdasarkan Status
         when (item.status) {
-            "Dicari" -> {
-                holder.badge.text = "DICARI"
-                holder.badge.setTextColor(0xFFEF4444.toInt()) // Merah
-                holder.badge.setBackgroundColor(0xFFFEE2E2.toInt())
-            }
-            "Ditemukan" -> {
-                holder.badge.text = "DITEMUKAN"
-                holder.badge.setTextColor(0xFF10B981.toInt()) // Hijau
-                holder.badge.setBackgroundColor(0xFFD1FAE5.toInt())
-            }
-            "Selesai" -> {
-                holder.badge.text = "SELESAI"
-                holder.badge.setTextColor(0xFF6B7280.toInt()) // Abu-abu
-                holder.badge.setBackgroundColor(0xFFF3F4F6.toInt())
-            }
+            "Dicari" -> styleBadge(holder.badge, "DICARI", 0xFFEF4444.toInt(), 0xFFFEE2E2.toInt())
+            "Ditemukan" -> styleBadge(holder.badge, "DITEMUKAN", 0xFF10B981.toInt(), 0xFFD1FAE5.toInt())
+            "Selesai" -> styleBadge(holder.badge, "SELESAI", 0xFF6B7280.toInt(), 0xFFF3F4F6.toInt())
             else -> {
                 // Default jika tipe hilang/temuan
                 if (item.type == "hilang") {
-                    holder.badge.text = "HILANG"
-                    holder.badge.setTextColor(0xFFEF4444.toInt())
-                    holder.badge.setBackgroundColor(0xFFFEE2E2.toInt())
+                    styleBadge(holder.badge, "HILANG", 0xFFEF4444.toInt(), 0xFFFEE2E2.toInt())
                 } else {
-                    holder.badge.text = "DITEMUKAN"
-                    holder.badge.setTextColor(0xFF10B981.toInt())
-                    holder.badge.setBackgroundColor(0xFFD1FAE5.toInt())
+                    styleBadge(holder.badge, "DITEMUKAN", 0xFF10B981.toInt(), 0xFFD1FAE5.toInt())
                 }
             }
         }
@@ -115,6 +100,13 @@ class ReportAdapter(
                 holder.itemView.context.startActivity(intent)
             }
         }
+    }
+
+    // Badge status dengan sudut membulat (warna latar lewat tint)
+    private fun styleBadge(tv: TextView, text: String, textColor: Int, bgColor: Int) {
+        tv.text = text
+        tv.setTextColor(textColor)
+        tv.backgroundTintList = ColorStateList.valueOf(bgColor)
     }
 
     override fun getItemCount() = list.size

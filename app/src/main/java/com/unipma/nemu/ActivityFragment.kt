@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 
 class ActivityFragment : Fragment() {
 
@@ -17,6 +18,9 @@ class ActivityFragment : Fragment() {
     private lateinit var adapterLaporan: ReportAdapter
     private lateinit var adapterChat: ChatListAdapter
     private var currentTab = 0
+
+    // Simpan listener supaya bisa dilepas saat pindah tab / fragment ditutup
+    private val listeners = mutableListOf<ListenerRegistration>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, s: Bundle?): View {
         return inflater.inflate(R.layout.activity_fragment, container, false)
@@ -43,46 +47,80 @@ class ActivityFragment : Fragment() {
         loadData()
     }
 
+    private fun clearListeners() {
+        listeners.forEach { it.remove() }
+        listeners.clear()
+    }
+
     private fun loadData() {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val db = FirebaseFirestore.getInstance()
+
+        // Lepas listener tab sebelumnya
+        clearListeners()
 
         if (currentTab == 0) {
             // TAB 1: Laporan Saya
             rvActivity.adapter = adapterLaporan
-            FirebaseFirestore.getInstance().collection("reports")
+            listeners += db.collection("reports")
                 .whereEqualTo("userId", uid)
-                .addSnapshotListener { snapshot, _ ->
-                    if (snapshot != null) {
-                        val list = mutableListOf<Report>()
-                        for (doc in snapshot.documents) {
-                            val report = doc.toObject(Report::class.java)
-                            if (report != null) {
-                                report.id = doc.id
-                                list.add(report)
-                            }
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null) return@addSnapshotListener
+                    val list = mutableListOf<Report>()
+                    for (doc in snapshot.documents) {
+                        val report = doc.toObject(Report::class.java)
+                        if (report != null) {
+                            report.id = doc.id
+                            list.add(report)
                         }
-                        adapterLaporan.setData(list)
                     }
+                    adapterLaporan.setData(list)
                 }
         } else {
-            // TAB 2: Klaim / Obrolan
+            // TAB 2: Obrolan (sebagai pengirim ATAU penerima)
             rvActivity.adapter = adapterChat
-            // Ambil data chat dari Firestore di mana kita sebagai sender atau receiver
-            FirebaseFirestore.getInstance().collection("chats")
-                .whereEqualTo("senderId", uid) // Sementara kita filter sebagai sender
-                .addSnapshotListener { snapshot, _ ->
-                    if (snapshot != null) {
-                        val list = mutableListOf<Chat>()
-                        for (doc in snapshot.documents) {
-                            val chat = doc.toObject(Chat::class.java)
-                            if (chat != null) {
-                                chat.chatId = doc.id
-                                list.add(chat)
-                            }
+
+            val sent = mutableMapOf<String, Chat>()
+            val received = mutableMapOf<String, Chat>()
+
+            fun refresh() {
+                adapterChat.setData(
+                    (sent.values + received.values).sortedByDescending { it.time }
+                )
+            }
+
+            listeners += db.collection("chats")
+                .whereEqualTo("senderId", uid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null) return@addSnapshotListener
+                    sent.clear()
+                    for (doc in snapshot.documents) {
+                        doc.toObject(Chat::class.java)?.let {
+                            it.chatId = doc.id
+                            sent[doc.id] = it
                         }
-                        adapterChat.setData(list)
                     }
+                    refresh()
+                }
+
+            listeners += db.collection("chats")
+                .whereEqualTo("receiverId", uid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null) return@addSnapshotListener
+                    received.clear()
+                    for (doc in snapshot.documents) {
+                        doc.toObject(Chat::class.java)?.let {
+                            it.chatId = doc.id
+                            received[doc.id] = it
+                        }
+                    }
+                    refresh()
                 }
         }
+    }
+
+    override fun onDestroyView() {
+        clearListeners()
+        super.onDestroyView()
     }
 }
