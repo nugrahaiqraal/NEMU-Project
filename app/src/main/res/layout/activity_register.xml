@@ -9,11 +9,15 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="24dp">
-
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginTop="32dp"
+            android:src="@drawable/logo_nemu" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="40dp"
+            android:layout_marginTop="16dp"
             android:text="Daftar Akun NEMU"
             android:textColor="@color/primary"
             android:textSize="26sp"
