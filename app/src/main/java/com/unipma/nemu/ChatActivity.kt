@@ -1,7 +1,7 @@
 package com.unipma.nemu
 
 import android.os.Bundle
-import android.widget.Button
+import android.view.View
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
@@ -33,19 +33,58 @@ class ChatActivity : AppCompatActivity() {
             return
         }
 
-        findViewById<TextView>(R.id.tvChatName).text = receiverName
+        val db = FirebaseFirestore.getInstance()
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+
+        // --- Header ---
+        val tvName = findViewById<TextView>(R.id.tvChatName)
+        val tvAvatar = findViewById<TextView>(R.id.tvChatAvatar)
+        val tvSubtitle = findViewById<TextView>(R.id.tvChatSubtitle)
+
+        fun showName(name: String) {
+            tvName.text = name
+            tvAvatar.text = name.trim().firstOrNull()?.uppercase() ?: "P"
+        }
+        showName(receiverName)
+
         findViewById<ImageButton>(R.id.btnBackChat).setOnClickListener { finish() }
 
+        // Ambil nama lawan bicara & nama barang dari dokumen chat
+        db.collection("chats").document(chatId).get().addOnSuccessListener { doc ->
+            val itemName = doc.getString("itemName")
+            tvSubtitle.text = if (!itemName.isNullOrBlank()) "Barang: $itemName" else "Obrolan NEMU"
+
+            val s = doc.getString("senderId") ?: ""
+            val r = doc.getString("receiverId") ?: ""
+            val otherUid = if (s == myUid) r else s
+            if (otherUid.isNotEmpty()) {
+                db.collection("users").document(otherUid).get().addOnSuccessListener { u ->
+                    val nama = u.getString("nama")
+                    if (!nama.isNullOrBlank()) showName(nama)
+                }
+            }
+        }
+
+        // --- Banner keamanan bisa ditutup ---
+        val banner = findViewById<View>(R.id.bannerSafety)
+        findViewById<View>(R.id.btnCloseBanner).setOnClickListener { banner.visibility = View.GONE }
+
+        // --- Daftar pesan ---
         val rvMessages = findViewById<RecyclerView>(R.id.rvMessages)
+        val tvEmpty = findViewById<TextView>(R.id.tvEmptyChat)
         rvMessages.layoutManager = LinearLayoutManager(this)
         chatAdapter = ChatAdapter(mutableListOf())
         rvMessages.adapter = chatAdapter
 
-        val etMessage = findViewById<EditText>(R.id.etMessage)
-        val btnSend = findViewById<Button>(R.id.btnSend)
+        // Saat keyboard muncul, daftar otomatis turun ke pesan terakhir
+        rvMessages.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
+            if (bottom < oldBottom && chatAdapter.itemCount > 0) {
+                rvMessages.post { rvMessages.scrollToPosition(chatAdapter.itemCount - 1) }
+            }
+        }
 
-        val db = FirebaseFirestore.getInstance()
-        val myUid = FirebaseAuth.getInstance().currentUser?.uid ?: ""
+        val etMessage = findViewById<EditText>(R.id.etMessage)
+        val btnSend = findViewById<View>(R.id.btnSend)
         var lastMarkedCount = -1
 
         // Ambil pesan secara real-time
@@ -61,6 +100,7 @@ class ChatActivity : AppCompatActivity() {
                 if (snapshot != null) {
                     val messages = snapshot.toObjects(Message::class.java)
                     chatAdapter.setData(messages)
+                    tvEmpty.visibility = if (messages.isEmpty()) View.VISIBLE else View.GONE
                     if (messages.isNotEmpty()) {
                         rvMessages.scrollToPosition(messages.size - 1)
                     }
@@ -82,12 +122,12 @@ class ChatActivity : AppCompatActivity() {
                     "text" to text,
                     "timestamp" to FieldValue.serverTimestamp()
                 )
+                etMessage.setText("") // kosongkan langsung agar terasa responsif
                 db.collection("chats")
                     .document(chatId)
                     .collection("messages")
                     .add(msg)
                     .addOnSuccessListener {
-                        etMessage.setText("")
                         db.collection("chats").document(chatId).update(
                             mapOf(
                                 "lastMessage" to text,
@@ -98,6 +138,7 @@ class ChatActivity : AppCompatActivity() {
                         )
                     }
                     .addOnFailureListener {
+                        etMessage.setText(text) // kembalikan teks jika gagal
                         Toast.makeText(this, "Gagal kirim: ${it.message}", Toast.LENGTH_LONG).show()
                     }
             }

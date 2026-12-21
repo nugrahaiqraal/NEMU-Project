@@ -115,7 +115,6 @@ class HomeFragment : Fragment() {
             selectedStatus = when (ids.firstOrNull()) {
                 R.id.chipDicari -> "Dicari"
                 R.id.chipDitemukan -> "Ditemukan"
-                R.id.chipSelesai -> "Selesai"
                 else -> null
             }
             applyFilter()
@@ -152,7 +151,8 @@ class HomeFragment : Fragment() {
     private fun applyFilter() {
         val q = query.trim().lowercase()
         val filtered = allReports.filter { r ->
-            (selectedStatus == null || r.status == selectedStatus) &&
+            r.status != "Selesai" && // laporan selesai tidak ditampilkan di Beranda
+                    (selectedStatus == null || r.status == selectedStatus) &&
                     (q.isEmpty() ||
                             r.itemName.lowercase().contains(q) ||
                             r.location.lowercase().contains(q) ||
