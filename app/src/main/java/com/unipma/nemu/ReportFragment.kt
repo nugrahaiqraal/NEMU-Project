@@ -170,7 +170,7 @@ class ReportFragment : Fragment() {
         }
     }
 
-    // Tampilkan foto terpilih memenuhi kotak (tanpa tint biru & ukuran kecil 48dp)
+    // Tampilkan foto terpilih memenuhi kotak upload (tanpa tint dan teks petunjuk)
     private fun showPreview(bmp: Bitmap) {
         ivPhotoPreview.imageTintList = null
         ivPhotoPreview.background = null
@@ -180,19 +180,21 @@ class ReportFragment : Fragment() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         )
         ivPhotoPreview.setImageBitmap(bmp)
+        (ivPhotoPreview.parent as? View)?.findViewById<View>(R.id.llUploadHint)?.visibility = View.GONE
     }
 
-    // Kembalikan kotak foto ke ikon kamera awal
+    // Kembalikan kotak upload ke tampilan awal (ikon kamera + teks petunjuk)
     private fun resetPreview() {
         val d = resources.displayMetrics.density
-        val size = (48 * d).toInt()
-        val pad = (12 * d).toInt()
+        val size = (56 * d).toInt()
+        val pad = (14 * d).toInt()
         ivPhotoPreview.layoutParams = LinearLayout.LayoutParams(size, size)
-        ivPhotoPreview.setBackgroundResource(R.drawable.bg_search)
+        ivPhotoPreview.setBackgroundResource(R.drawable.bg_icon_box)
         ivPhotoPreview.setPadding(pad, pad, pad, pad)
         ivPhotoPreview.scaleType = ImageView.ScaleType.CENTER_INSIDE
-        ivPhotoPreview.setImageResource(android.R.drawable.ic_menu_camera)
+        ivPhotoPreview.setImageResource(R.drawable.ic_camera)
         ivPhotoPreview.imageTintList =
             ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.primary))
+        (ivPhotoPreview.parent as? View)?.findViewById<View>(R.id.llUploadHint)?.visibility = View.VISIBLE
     }
 }
