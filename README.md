@@ -11,9 +11,9 @@ Interaksi dengan Hardware Perangkat Bergerak : Galeri (Storage Access), Notifika
 
 # NEMU
 
-### Sistem Informasi Barang Hilang — *Temukan Barangmu di Kampus UNIPMA*
+### Sistem Informasi Barang Hilang — *Temukan Barangmu di Kampus*
 
-Aplikasi Android untuk melaporkan, mencari, dan mengembalikan barang hilang atau temuan di lingkungan Universitas PGRI Madiun, lengkap dengan obrolan langsung antara pemilik dan penemu.
+Aplikasi Android untuk melaporkan, mencari, dan mengembalikan barang hilang atau temuan di lingkungan Universitas, lengkap dengan obrolan langsung antara pemilik dan penemu.
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
 ![Bahasa](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
@@ -268,6 +268,6 @@ match /reports/{id} {
 
 <div align="center">
 
-Dibuat untuk mempermudah mahasiswa UNIPMA menemukan kembali barangnya.
+Dibuat untuk mempermudah mahasiswa menemukan kembali barangnya.
 
 </div>
