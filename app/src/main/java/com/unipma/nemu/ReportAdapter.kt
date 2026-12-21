@@ -59,15 +59,11 @@ class ReportAdapter(
             }
         }
 
-        // 3. Tampilkan Gambar (Base64)
-        if (item.imageUrl.isNotEmpty()) {
-            try {
-                val imageBytes = Base64.decode(item.imageUrl, Base64.DEFAULT)
-                val decodedImage = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
-                holder.img.setImageBitmap(decodedImage)
-            } catch (e: Exception) {
-                holder.img.setImageResource(0)
-            }
+
+        // 3. Tampilkan Gambar (thumbnail kecil agar hemat memori)
+        val thumb = if (item.imageUrl.isNotEmpty()) ImageUtils.base64ToBitmap(item.imageUrl, 240) else null
+        if (thumb != null) {
+            holder.img.setImageBitmap(thumb)
         } else {
             holder.img.setImageResource(0)
         }
@@ -103,6 +99,7 @@ class ReportAdapter(
             } else {
                 // JIKA DARI BERANDA ATAU LAPORAN ORANG LAIN -> Buka DetailActivity
                 val intent = Intent(context, DetailActivity::class.java)
+                intent.putExtra("reportId", item.id)
                 intent.putExtra("itemName", item.itemName)
                 intent.putExtra("location", item.location)
                 intent.putExtra("description", item.description)

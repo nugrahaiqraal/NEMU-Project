@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -11,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.google.android.material.tabs.TabLayout
 import com.google.firebase.auth.FirebaseAuth
@@ -27,20 +30,32 @@ class ReportFragment : Fragment() {
 
     // Launcher untuk memilih gambar dari galeri
     private val pickImage = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            imageUri = result.data?.data
-            ivPhotoPreview.setImageURI(imageUri)
-            // Agar gambar memenuhi kotak dengan rapi
-            ivPhotoPreview.scaleType = ImageView.ScaleType.CENTER_CROP
-            ivPhotoPreview.setPadding(0, 0, 0, 0)
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val uri = result.data?.data ?: return@registerForActivityResult
+        val ctx = context ?: return@registerForActivityResult
+
+        // Muat versi kecil saja, bukan foto ukuran penuh
+        val bmp = ImageUtils.loadBitmap(ctx, uri, 1000)
+        if (bmp == null) {
+            Toast.makeText(ctx, "Gambar tidak bisa dibuka, coba foto lain", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
         }
+        imageUri = uri
+        if (::ivPhotoPreview.isInitialized) showPreview(bmp)
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, s: Bundle?): View {
         return inflater.inflate(R.layout.fragment_report, container, false)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelable("imageUri", imageUri)
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val appCtx = requireContext().applicationContext
+
         ivPhotoPreview = view.findViewById(R.id.ivPhotoPreview)
         val llUploadPhoto = view.findViewById<LinearLayout>(R.id.llUploadPhoto)
         etWaktu = view.findViewById(R.id.etWaktu)
@@ -50,6 +65,14 @@ class ReportFragment : Fragment() {
         val spKategori = view.findViewById<Spinner>(R.id.spKategori)
         val spLokasi = view.findViewById<Spinner>(R.id.spLokasi)
         val tabLayout = view.findViewById<TabLayout>(R.id.tabLayout)
+
+        // Pulihkan foto jika aplikasi sempat dimatikan sistem saat membuka galeri
+        savedInstanceState?.getParcelable<Uri>("imageUri")?.let { uri ->
+            ImageUtils.loadBitmap(requireContext(), uri, 1000)?.let { bmp ->
+                imageUri = uri
+                showPreview(bmp)
+            }
+        }
 
         // Setup Spinner Kategori & Lokasi
         spKategori.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item,
@@ -79,9 +102,9 @@ class ReportFragment : Fragment() {
             val datePicker = DatePickerDialog(requireContext(), { _, year, month, day ->
                 calendar.set(year, month, day)
                 val timePicker = TimePickerDialog(requireContext(), { _, hour, minute ->
-                    calendar.set(Calendar.HOUR_OF_DAY, hour)
-                    calendar.set(Calendar.MINUTE, minute)
-                    etWaktu.setText("$day/${month + 1}/$year $hour:$minute")
+                    etWaktu.setText(
+                        String.format(Locale.getDefault(), "%d/%d/%d %02d:%02d", day, month + 1, year, hour, minute)
+                    )
                 }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true)
                 timePicker.show()
             }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH))
@@ -95,31 +118,28 @@ class ReportFragment : Fragment() {
             val waktu = etWaktu.text.toString().trim()
 
             if (nama.isEmpty() || deskripsi.isEmpty() || waktu.isEmpty()) {
-                Toast.makeText(requireContext(), "Harap isi semua kolom!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appCtx, "Harap isi semua kolom!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
             val userId = FirebaseAuth.getInstance().currentUser?.uid ?: return@setOnClickListener
 
-            // Tampilkan loading
-            Toast.makeText(requireContext(), "Sedang mengirim laporan...", Toast.LENGTH_SHORT).show()
-
-            // --- PROSES UBAH GAMBAR KE BASE64 ---
+            // --- Perkecil & ubah gambar ke Base64 ---
             var imageString = ""
-            if (imageUri != null) {
-                try {
-                    val inputStream = requireContext().contentResolver.openInputStream(imageUri!!)
-                    val bytes = inputStream?.readBytes()
-                    imageString = android.util.Base64.encodeToString(bytes, android.util.Base64.DEFAULT)
-                    inputStream?.close()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    Toast.makeText(requireContext(), "Gagal memproses gambar", Toast.LENGTH_SHORT).show()
+            val uri = imageUri
+            if (uri != null) {
+                val b64 = ImageUtils.uriToBase64(appCtx, uri)
+                if (b64 == null) {
+                    Toast.makeText(appCtx, "Gagal memproses gambar, coba pilih foto lain", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
+                imageString = b64
             }
 
-            // --- SIMPAN KE FIRESTORE ---
+            // Cegah kirim ganda
+            btnSubmit.isEnabled = false
+            Toast.makeText(appCtx, "Sedang mengirim laporan...", Toast.LENGTH_SHORT).show()
+
             val data = hashMapOf(
                 "userId" to userId,
                 "type" to selectedType,
@@ -128,24 +148,51 @@ class ReportFragment : Fragment() {
                 "description" to deskripsi,
                 "location" to spLokasi.selectedItem.toString(),
                 "time" to waktu,
-                "imageUrl" to imageString, // Menyimpan teks Base64
+                "imageUrl" to imageString,
                 "status" to "Dicari",
                 "timestamp" to FieldValue.serverTimestamp()
             )
 
             FirebaseFirestore.getInstance().collection("reports").add(data)
                 .addOnSuccessListener {
-                    Toast.makeText(requireContext(), "Laporan berhasil dikirim!", Toast.LENGTH_SHORT).show()
-                    // Bersihkan form
-                    etNama.setText(""); etDeskripsi.setText(""); etWaktu.setText("")
-                    ivPhotoPreview.setImageResource(android.R.drawable.ic_menu_camera)
-                    ivPhotoPreview.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                    ivPhotoPreview.setPadding(12, 12, 12, 12)
-                    imageUri = null
+                    Toast.makeText(appCtx, "Laporan berhasil dikirim!", Toast.LENGTH_SHORT).show()
+                    if (isAdded) {
+                        btnSubmit.isEnabled = true
+                        etNama.setText(""); etDeskripsi.setText(""); etWaktu.setText("")
+                        resetPreview()
+                        imageUri = null
+                    }
                 }
                 .addOnFailureListener { e ->
-                    Toast.makeText(requireContext(), "Gagal mengirim laporan: ${e.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(appCtx, "Gagal mengirim laporan: ${e.message}", Toast.LENGTH_LONG).show()
+                    if (isAdded) btnSubmit.isEnabled = true
                 }
         }
+    }
+
+    // Tampilkan foto terpilih memenuhi kotak (tanpa tint biru & ukuran kecil 48dp)
+    private fun showPreview(bmp: Bitmap) {
+        ivPhotoPreview.imageTintList = null
+        ivPhotoPreview.background = null
+        ivPhotoPreview.setPadding(0, 0, 0, 0)
+        ivPhotoPreview.scaleType = ImageView.ScaleType.CENTER_CROP
+        ivPhotoPreview.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        ivPhotoPreview.setImageBitmap(bmp)
+    }
+
+    // Kembalikan kotak foto ke ikon kamera awal
+    private fun resetPreview() {
+        val d = resources.displayMetrics.density
+        val size = (48 * d).toInt()
+        val pad = (12 * d).toInt()
+        ivPhotoPreview.layoutParams = LinearLayout.LayoutParams(size, size)
+        ivPhotoPreview.setBackgroundResource(R.drawable.bg_search)
+        ivPhotoPreview.setPadding(pad, pad, pad, pad)
+        ivPhotoPreview.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        ivPhotoPreview.setImageResource(android.R.drawable.ic_menu_camera)
+        ivPhotoPreview.imageTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.primary))
     }
 }

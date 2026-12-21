@@ -20,6 +20,7 @@ class DetailActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
 
         // 1. Ambil data dari Intent (data yang dikirim dari Adapter)
+        val reportId = intent.getStringExtra("reportId") ?: ""
         val name = intent.getStringExtra("itemName") ?: ""
         val location = intent.getStringExtra("location") ?: ""
         val description = intent.getStringExtra("description") ?: ""
@@ -53,15 +54,10 @@ class DetailActivity : AppCompatActivity() {
             btnContact.text = "Hubungi Penemu"
         }
 
-        // 5. Tampilkan gambar dari Base64
-        if (imageUrl.isNotEmpty()) {
-            try {
-                val imageBytes = android.util.Base64.decode(imageUrl, android.util.Base64.DEFAULT)
-                val decodedImage = android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
-                ivImage.setImageBitmap(decodedImage)
-            } catch (e: Exception) {
-                ivImage.setImageResource(0)
-            }
+        // 5. Tampilkan gambar (ukuran terkendali)
+        val detailBmp = if (imageUrl.isNotEmpty()) ImageUtils.base64ToBitmap(imageUrl, 1080) else null
+        if (detailBmp != null) {
+            ivImage.setImageBitmap(detailBmp)
         } else {
             ivImage.setImageResource(0)
         }
@@ -76,8 +72,12 @@ class DetailActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // ID room unik (diurutkan agar tidak dobel)
-            val roomId = if (currentUid < targetUserId) "$currentUid-$targetUserId" else "$targetUserId-$currentUid"
+            // Satu ruang obrolan per barang per orang yang menghubungi
+            val roomId = if (reportId.isNotEmpty()) {
+                "${reportId}_$currentUid"
+            } else {
+                if (currentUid < targetUserId) "$currentUid-$targetUserId" else "$targetUserId-$currentUid"
+            }
             val chatRef = FirebaseFirestore.getInstance().collection("chats").document(roomId)
 
             fun openChat() {
@@ -95,6 +95,7 @@ class DetailActivity : AppCompatActivity() {
                         val chatData = hashMapOf(
                             "senderId" to currentUid,
                             "receiverId" to targetUserId,
+                            "reportId" to reportId,
                             "itemName" to name,
                             "lastMessage" to "Ingin menghubungi Anda terkait barang ini",
                             "lastSenderId" to currentUid,
