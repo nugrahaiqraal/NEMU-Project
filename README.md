@@ -19,7 +19,7 @@ Aplikasi Android untuk melaporkan, mencari, dan mengembalikan barang hilang atau
 ![Bahasa](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
 ![Backend](https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore-FFCA28?logo=firebase&logoColor=black)
 ![minSdk](https://img.shields.io/badge/minSdk-24-blue)
-![targetSdk](https://img.shields.io/badge/targetSdk-34-blue)
+![targetSdk](https://img.shields.io/badge/targetSdk-36-blue)
 ![Status](https://img.shields.io/badge/Status-Dalam%20Pengembangan-orange)
 
 </div>
@@ -92,7 +92,7 @@ Desain antarmuka dirancang di Figma, tautannya ada di bagian [Dokumen Pendukung]
 | Autentikasi | Firebase Authentication |
 | Database | Cloud Firestore (real-time listener) |
 | Build | Gradle Kotlin DSL, JDK 17 |
-| SDK | `minSdk 24`, `targetSdk 34`, `compileSdk 34` |
+| SDK | `minSdk 24`, `targetSdk 36`, `compileSdk 36` |
 
 Daftar dependensi lengkap ada di [`app/build.gradle.kts`](app/build.gradle.kts).
 
