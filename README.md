@@ -72,8 +72,6 @@ Ketika ada barang yang cocok, pemilik dan penemu dapat saling menghubungi lewat 
 
 ## Tampilan Aplikasi
 
-> Letakkan tangkapan layar di folder `docs/screenshots/` lalu sesuaikan nama file di bawah.
-
 | Splash | Login | Beranda |
 |:---:|:---:|:---:|
 | ![Splash](docs/screenshots/splash.png) | ![Login](docs/screenshots/login.png) | ![Beranda](docs/screenshots/home.png) |
